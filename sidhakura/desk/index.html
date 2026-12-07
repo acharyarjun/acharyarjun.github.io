@@ -39,6 +39,8 @@
   .private { background:#FFF7E6; border:1px solid #F3D9A4; border-radius: 10px; padding: 10px; }
   .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0; display:none; } .msg.on { display:block; }
   .msg.ok { background: rgba(46,125,50,.1); color: var(--ok); } .msg.err { background: rgba(200,16,46,.08); color: var(--crimson); }
+  button.link { background:none; border:0; color: var(--muted); cursor:pointer; font: inherit; text-decoration: underline; padding: 4px 0; text-align:left; }
+  button.link:hover { color: var(--navy); }
   pre { white-space: pre-wrap; font-family: inherit; margin: 0; }
   .hist li { margin-bottom: 4px; }
   @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } header nav { margin-left:0; } }
@@ -65,8 +67,20 @@
       <input id="email" type="email" placeholder="इमेल" required autocomplete="username">
       <input id="password" type="password" placeholder="पासवर्ड" required autocomplete="current-password">
       <button class="btn" type="submit">लगइन</button>
+      <button type="button" id="forgot" class="link">Forgot password? / पासवर्ड बिर्सनुभयो?</button>
     </form>
     <div id="loginMsg" class="msg err"></div>
+  </section>
+
+  <section id="recover" class="card login" hidden>
+    <h2 style="font-family:Martel,serif;margin-top:0">नयाँ पासवर्ड राख्नुहोस् / Set a new password</h2>
+    <p class="meta">कम्तिमा १० अक्षर। दुवै घरमा एउटै पासवर्ड हाल्नुहोस्। / At least 10 characters. Both fields must match.</p>
+    <form id="recoverForm" style="display:flex;flex-direction:column;gap:10px">
+      <input id="newPassword" type="password" placeholder="नयाँ पासवर्ड / New password" required minlength="10" autocomplete="new-password">
+      <input id="newPassword2" type="password" placeholder="पासवर्ड फेरि / Confirm password" required minlength="10" autocomplete="new-password">
+      <button class="btn" type="submit">पासवर्ड सुरक्षित गर्नुहोस् / Save password</button>
+    </form>
+    <div id="recoverMsg" class="msg"></div>
   </section>
 
   <section id="app" hidden>
@@ -106,8 +120,22 @@ for (const [k, v] of Object.entries(CATS)) $('#fCat').insertAdjacentHTML('before
 
 function flash(text, ok = true) { const f = $('#flash'); f.textContent = text; f.className = 'msg on ' + (ok ? 'ok' : 'err'); setTimeout(() => f.className = 'msg', 4000); }
 const isStaff = (s) => ['staff','admin'].includes(s?.user?.app_metadata?.role);
+const DESK_REDIRECT = 'https://acharyarjun.github.io/sidhakura/desk/';
+const hashParams = new URLSearchParams(location.hash.startsWith('#') ? location.hash.slice(1) : location.hash);
+const queryParams = new URLSearchParams(location.search);
+let recovering = hashParams.get('type') === 'recovery' || queryParams.get('type') === 'recovery';
+
+function showRecover() {
+  recovering = true;
+  $('#login').hidden = true;
+  $('#app').hidden = true;
+  $('#tabs').hidden = true;
+  $('#recover').hidden = false;
+  $('#logout').hidden = false;
+}
 
 async function boot() {
+  if (recovering) { showRecover(); return; }
   const { data: { session } } = await sb.auth.getSession();
   const staff = isStaff(session);
   $('#login').hidden = !!staff; $('#app').hidden = !staff; $('#tabs').hidden = !staff; $('#logout').hidden = !session;
@@ -122,7 +150,51 @@ $('#loginForm').addEventListener('submit', async (e) => {
   if (error) { $('#loginMsg').textContent = 'लगइन असफल: ' + error.message; $('#loginMsg').className = 'msg err on'; return; }
   boot();
 });
-$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$('#forgot').addEventListener('click', async (e) => {
+  e.preventDefault();
+  const email = $('#email').value.trim();
+  if (!email) {
+    $('#loginMsg').textContent = 'पहिले इमेल हाल्नुहोस्। / Enter your email first.';
+    $('#loginMsg').className = 'msg err on';
+    $('#email').focus();
+    return;
+  }
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: DESK_REDIRECT });
+  if (error) {
+    $('#loginMsg').textContent = 'पठाउन सकिएन / Could not send: ' + error.message;
+    $('#loginMsg').className = 'msg err on';
+    return;
+  }
+  $('#loginMsg').textContent = 'इमेल जाँच्नुहोस् — पासवर्ड रिसेटको लिंक पठाइएको छ। / Check your email for the reset link.';
+  $('#loginMsg').className = 'msg ok on';
+});
+$('#recoverForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const a = $('#newPassword').value;
+  const b = $('#newPassword2').value;
+  if (a.length < 10) {
+    $('#recoverMsg').textContent = 'पासवर्ड कम्तिमा १० अक्षरको हुनुपर्छ। / Password must be at least 10 characters.';
+    $('#recoverMsg').className = 'msg err on';
+    return;
+  }
+  if (a !== b) {
+    $('#recoverMsg').textContent = 'दुवै पासवर्ड मिल्नुपर्छ। / The two passwords must match.';
+    $('#recoverMsg').className = 'msg err on';
+    return;
+  }
+  const { error } = await sb.auth.updateUser({ password: a });
+  if (error) {
+    $('#recoverMsg').textContent = 'अद्यावधिक हुन सकेन / Could not update: ' + error.message;
+    $('#recoverMsg').className = 'msg err on';
+    return;
+  }
+  recovering = false;
+  $('#recover').hidden = true;
+  history.replaceState(null, '', location.pathname + location.search);
+  await boot();
+  flash('पासवर्ड बदलियो। / Password updated.');
+});
+$('#logout').onclick = async () => { recovering = false; await sb.auth.signOut(); location.reload(); };
 document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
   document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
   for (const t of ['reports','tips','feedback']) $('#view-' + t).hidden = t !== b.dataset.tab;
@@ -238,7 +310,9 @@ async function loadFeedback() {
   });
 }
 
-sb.auth.onAuthStateChange(() => {});
+sb.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') showRecover();
+});
 boot();
 </script>
 </body>
