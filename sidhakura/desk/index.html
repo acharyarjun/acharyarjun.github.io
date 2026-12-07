@@ -39,6 +39,18 @@
   .private { background:#FFF7E6; border:1px solid #F3D9A4; border-radius: 10px; padding: 10px; }
   .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0; display:none; } .msg.on { display:block; }
   .msg.ok { background: rgba(46,125,50,.1); color: var(--ok); } .msg.err { background: rgba(200,16,46,.08); color: var(--crimson); }
+  .chip.edited { background:#E8F0FE; color:#1A4FA0; } .chip.review { background:#FFF1D6; color:#8A5200; }
+  .warnbox { background:#FFF1D6; border:1px solid #F3C777; border-radius:10px; padding:10px 12px; margin:10px 0; }
+  .tl { list-style:none; margin:8px 0 0; padding:0 0 0 14px; border-left:2px solid var(--line); }
+  .tl > li { position:relative; margin:0 0 14px; padding-left:12px; }
+  .tl > li::before { content:''; position:absolute; left:-21px; top:6px; width:10px; height:10px; border-radius:50%; background:#9AA3B2; border:2px solid #fff; }
+  .tl > li.k-edit::before { background:#1A4FA0; } .tl > li.k-status::before { background:var(--crimson); }
+  .tl .who { font-size:12px; font-weight:700; border-radius:99px; padding:1px 8px; background:#EEF0F4; margin-left:6px; } .tl .who.staff { background:#E8F0FE; color:#1A4FA0; }
+  table.diff { border-collapse:collapse; width:100%; margin-top:6px; font-size:13.5px; }
+  table.diff th, table.diff td { border:1px solid var(--line); padding:5px 8px; vertical-align:top; text-align:left; }
+  table.diff th { background:#F5F6F8; font-weight:600; width:110px; }
+  .old { background:rgba(200,16,46,.08); color:#8E1426; text-decoration:line-through; white-space:pre-wrap; } .new { background:rgba(46,125,50,.1); color:#1E5B22; white-space:pre-wrap; }
+  .diffph { display:flex; gap:6px; flex-wrap:wrap; } .diffph figure { margin:0; font-size:11px; text-align:center; } .diffph img { width:84px; height:63px; object-fit:cover; border-radius:6px; border:2px solid #2E7D32; } .diffph .rm img { border-color:#C8102E; opacity:.7; }
   button.link { background:none; border:0; color: var(--muted); cursor:pointer; font: inherit; text-decoration: underline; padding: 4px 0; text-align:left; }
   button.link:hover { color: var(--navy); }
   pre { white-space: pre-wrap; font-family: inherit; margin: 0; }
@@ -115,6 +127,10 @@ const when = (iso) => new Date(iso).toLocaleString('ne-NP', { dateStyle: 'medium
 
 const STATUS = { received:'प्राप्त भयो', under_review:'अध्ययन हुँदै', reporter_assigned:'संवाददाता खटिए', published:'समाचार प्रकाशित', resolved:'समाधान भयो', rejected:'अगाडि बढाइएन' };
 const CATS = { road:'सडक / यातायात', water:'खानेपानी', electricity:'बिजुली', health:'स्वास्थ्य', education:'शिक्षा', corruption:'भ्रष्टाचार', police:'प्रहरी / प्रशासन', environment:'वातावरण / फोहोर', consumer:'उपभोक्ता / ठगी', other:'अन्य' };
+const FIELDS = { title:'शीर्षक / Title', description:'विवरण / Description', category:'विषय / Topic', province:'प्रदेश / Province', district:'जिल्ला / District',
+  municipality:'स्थानीय तह / Municipality', ward:'वडा / Ward', place:'टोल / Place', lat:'अक्षांश / Lat', lng:'देशान्तर / Lng', media_link:'मिडिया लिंक / Link',
+  is_anonymous:'नाम नखुल्ने / Anonymous', consent_publish:'सार्वजनिक सहमति / Publish consent', consent_contact:'सम्पर्क सहमति / Contact consent', photos:'फोटो / Photos' };
+const fmtVal = (f, v) => v === null || v === undefined || v === '' ? '—' : f === 'category' ? (CATS[v] || v) : typeof v === 'boolean' ? (v ? 'हो / yes' : 'होइन / no') : String(v);
 for (const [k, v] of Object.entries(STATUS)) $('#fStatus').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);
 for (const [k, v] of Object.entries(CATS)) $('#fCat').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);
 
@@ -214,7 +230,7 @@ async function loadReports() {
   reports = (data || []).filter((r) => !term || [r.title, r.district, r.municipality, r.tracking_code].join(' ').toLowerCase().includes(term));
   $('#rList').innerHTML = reports.length ? reports.map((r) => `
     <div class="item ${selected === r.id ? 'sel' : ''}" data-id="${r.id}">
-      <div class="row"><span class="chip">${esc(CATS[r.category])}</span><span class="chip st-${r.status}">${esc(STATUS[r.status])}</span>${r.is_public ? '<span class="chip public">सार्वजनिक</span>' : ''}</div>
+      <div class="row"><span class="chip">${esc(CATS[r.category])}</span><span class="chip st-${r.status}">${esc(STATUS[r.status])}</span>${r.is_public ? '<span class="chip public">सार्वजनिक</span>' : ''}${r.needs_review ? '<span class="chip review">⚠ पुनः समीक्षा</span>' : ''}${r.edit_count ? `<span class="chip edited">सम्पादित ${ne(r.edit_count)}</span>` : ''}</div>
       <h3>${esc(r.title)}</h3>
       <div class="meta">${esc(r.tracking_code)} · ${esc([r.municipality, r.district].filter(Boolean).join(', '))} · ${when(r.created_at)} · 👍 ${ne(r.upvote_count)} · 📷 ${ne(r.photo_count)}</div>
     </div>`).join('') : '<p class="meta">कुनै उजुरी छैन।</p>';
@@ -224,18 +240,52 @@ async function loadReports() {
 $('#fQ').oninput = () => { clearTimeout(window._t); window._t = setTimeout(loadReports, 300); };
 $('#reload').onclick = loadReports;
 
+function diffRow(f, o, n, photoUrl) {
+  if (f === 'photos') {
+    const a = o || [], b = n || [];
+    const added = b.filter((p) => !a.includes(p)), removed = a.filter((p) => !b.includes(p));
+    const fig = (p, cls, label) => `<figure class="${cls}">${photoUrl[p] ? `<a href="${esc(photoUrl[p])}" target="_blank" rel="noopener"><img src="${esc(photoUrl[p])}" alt=""></a>` : '<div class="meta">—</div>'}<figcaption>${label}</figcaption></figure>`;
+    return `<tr><th>${FIELDS.photos}</th><td><div class="diffph">${removed.map((p) => fig(p, 'rm', 'हटाइयो / removed')).join('')}${added.map((p) => fig(p, 'ad', 'थपियो / added')).join('')}</div></td></tr>`;
+  }
+  return `<tr><th>${esc(FIELDS[f] || f)}</th><td><span class="old">${esc(fmtVal(f, o))}</span> <b>→</b> <span class="new">${esc(fmtVal(f, n))}</span></td></tr>`;
+}
+function timeline(hist, revs, nameOf, photoUrl) {
+  const items = [
+    ...(hist || []).map((h) => ({ at: h.created_at, kind: 'status', h })),
+    ...(revs || []).map((v) => ({ at: v.revised_at, kind: 'edit', v })),
+  ].sort((a, b) => new Date(b.at) - new Date(a.at) || (a.kind === 'edit' ? -1 : 1));
+  return items.map((it) => {
+    if (it.kind === 'status') { const h = it.h;
+      return `<li class="k-status"><b class="st-${h.status}">${esc(STATUS[h.status] || h.status)}</b> — ${when(h.created_at)}${h.changed_by ? `<span class="who staff">${esc(nameOf(h.changed_by))}</span>` : ''}${h.note ? '<br><span class="meta">' + esc(h.note) + '</span>' : ''}</li>`; }
+    const v = it.v; const staff = v.editor_role === 'staff';
+    const who = staff ? 'कर्मचारी / Staff' : v.editor_role === 'system' ? 'प्रणाली / System' : 'उजुरीकर्ता / Reporter';
+    const rows = (v.changed_fields || []).map((f) => diffRow(f, v.old_values?.[f], v.new_values?.[f], photoUrl)).join('');
+    return `<li class="k-edit"><b>सम्पादन #${ne(v.revision_no)} / Edit #${v.revision_no}</b> — ${when(v.revised_at)}<span class="who ${staff ? 'staff' : ''}">${who}${v.revised_by ? ' · ' + esc(nameOf(v.revised_by)) : ''}</span>
+      ${v.unpublished_for_review ? '<div class="meta" style="color:#8A5200">⚠ सार्वजनिक बोर्डबाट हटाइयो, पुनः स्वीकृति चाहिन्छ / removed from public board pending re-approval</div>' : ''}
+      ${v.note && !v.unpublished_for_review ? '<div class="meta">' + esc(v.note) + '</div>' : ''}<table class="diff">${rows}</table></li>`;
+  }).join('') || '<li class="meta">इतिहास छैन।</li>';
+}
+
 async function showReport(id) {
   selected = id; document.querySelectorAll('#rList .item').forEach((el) => el.classList.toggle('sel', el.dataset.id === id));
   const r = reports.find((x) => x.id === id); if (!r) return;
-  const [{ data: contact }, { data: photos }, { data: hist }] = await Promise.all([
+  const [{ data: contact }, { data: photos }, { data: hist }, { data: revs }] = await Promise.all([
     sb.from('report_contacts').select('*').eq('report_id', id).maybeSingle(),
     sb.from('report_photos').select('path').eq('report_id', id),
     sb.from('status_history').select('*').eq('report_id', id).order('created_at'),
+    sb.from('report_revisions').select('*').eq('report_id', id).order('revised_at'),
   ]);
+  const uids = [...new Set([...(hist || []).map((h) => h.changed_by), ...(revs || []).map((v) => v.revised_by)].filter(Boolean))];
+  const { data: profs } = uids.length ? await sb.from('profiles').select('id,display_name').in('id', uids) : { data: [] };
+  const nameOf = (uid) => (profs || []).find((p) => p.id === uid)?.display_name || (uid ? 'ID ' + uid.slice(0, 8) : '');
+  const histPaths = [...new Set((revs || []).flatMap((v) => [...(v.old_values?.photos || []), ...(v.new_values?.photos || [])]))];
+  const photoUrl = {};
+  await Promise.all(histPaths.map(async (p) => { photoUrl[p] = (await sb.storage.from('report-photos').createSignedUrl(p, 600)).data?.signedUrl; }));
   const urls = await Promise.all((photos || []).map(async (p) => (await sb.storage.from('report-photos').createSignedUrl(p.path, 600)).data?.signedUrl));
   const map = r.lat != null ? `<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}">नक्सामा हेर्नुहोस् (${r.lat.toFixed(5)}, ${r.lng.toFixed(5)})</a>` : '—';
   $('#rDetail').innerHTML = `
-    <div class="row"><span class="chip">${esc(CATS[r.category])}</span><span class="chip st-${r.status}">${esc(STATUS[r.status])}</span><span class="meta">${esc(r.tracking_code)}</span></div>
+    <div class="row"><span class="chip">${esc(CATS[r.category])}</span><span class="chip st-${r.status}">${esc(STATUS[r.status])}</span><span class="meta">${esc(r.tracking_code)}</span>${r.edit_count ? `<span class="chip edited" title="${esc(r.edited_at ? when(r.edited_at) : '')}">सम्पादित / Edited ${ne(r.edit_count)}×${r.edited_at ? ' · ' + when(r.edited_at) : ''}</span>` : ''}</div>
+    ${r.needs_review ? `<div class="warnbox" id="reviewBox">⚠ <b>Edited since approval / स्वीकृतिपछि सम्पादित।</b> उजुरीकर्ताले सार्वजनिक भइसकेको उजुरी सम्पादन गरेकाले यो सार्वजनिक बोर्डबाट हटाइएको छ। परिवर्तन हेरेर फेरि सार्वजनिक गर्न “सार्वजनिक बोर्डमा देखाउने” मा टिक लगाई सुरक्षित गर्नुहोस्, वा बोर्डमा नराख्ने भए “समीक्षा भयो” थिच्नुहोस्।<div class="row" style="margin-top:8px"><button class="btn ghost" id="eReviewed">समीक्षा भयो / Mark reviewed</button></div></div>` : ''}
     <h2 style="font-family:Martel,serif;margin:10px 0">${esc(r.title)}</h2>
     <pre>${esc(r.description)}</pre>
     <h4>स्थान</h4>
@@ -254,7 +304,12 @@ async function showReport(id) {
     <p><input id="eUrl" style="width:100%" placeholder="प्रकाशित समाचारको लिंक (https://www.sidhakura.com/detail/...)" value="${esc(r.public_url || '')}"></p>
     <div class="row"><button class="btn" id="eSave">सुरक्षित गर्नुहोस्</button>
       <button class="btn ghost" id="eDelete" title="स्प्याम/अनुचित उजुरी स्थायी रूपमा हटाउनुहोस्">मेटाउनुहोस्</button></div>
-    <h4>इतिहास</h4><ul class="hist">${(hist || []).map((h) => `<li><b class="st-${h.status}">${esc(STATUS[h.status] || h.status)}</b> — ${when(h.created_at)}${h.note ? '<br><span class="meta">' + esc(h.note) + '</span>' : ''}</li>`).join('')}</ul>`;
+    <h4 id="historyH">History / इतिहास</h4><ul class="tl" id="history">${timeline(hist, revs, nameOf, photoUrl)}</ul>`;
+  if ($('#eReviewed')) $('#eReviewed').onclick = async () => {
+    const { error } = await sb.from('reports').update({ needs_review: false }).eq('id', r.id);
+    if (error) return flash(error.message, false);
+    flash('समीक्षा भयो'); await loadReports(); showReport(r.id);
+  };
   $('#eSave').onclick = async () => {
     const url = $('#eUrl').value.trim();
     if (url && !/^https?:\/\//.test(url)) return flash('लिंक https:// बाट सुरु हुनुपर्छ', false);
@@ -265,7 +320,7 @@ async function showReport(id) {
   };
   $('#eDelete').onclick = async () => {
     if (!confirm('यो उजुरी र यसका फोटो स्थायी रूपमा मेटाउने?')) return;
-    if (photos?.length) await sb.storage.from('report-photos').remove(photos.map((p) => p.path));
+    { const all = [...new Set([...(photos || []).map((p) => p.path), ...histPaths])]; if (all.length) await sb.storage.from('report-photos').remove(all); }
     const { error } = await sb.from('reports').delete().eq('id', r.id);
     if (error) return flash(error.message, false);
     selected = null; $('#rDetail').innerHTML = '<p class="meta">मेटाइयो।</p>'; loadReports();
