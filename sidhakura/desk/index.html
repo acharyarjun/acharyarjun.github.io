@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ne">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>सिधाकुरा — सहभागिता प्रशासन</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;600;700&family=Martel:wght@700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#142030; --crimson:#C8102E; --bg:#F5F6F8; --line:#E4E7EC; --muted:#5A6372; --ok:#2E7D32; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Mukta, system-ui, sans-serif; background: var(--bg); color:#10141A; font-size:15px; }
+  header { background: var(--navy); color:#fff; padding: 12px 20px; display:flex; align-items:center; gap:16px; position:sticky; top:0; z-index:5; }
+  header h1 { font-family: Martel, serif; font-size: 20px; margin:0; } header h1 b { color:#FF5A6E; }
+  header nav { display:flex; gap:4px; margin-left: 16px; } header .sp { flex:1; }
+  header nav button { background:transparent; color:#fff; border:0; padding:8px 14px; border-radius:8px; font: inherit; cursor:pointer; opacity:.75; }
+  header nav button.on { background: rgba(255,255,255,.14); opacity:1; }
+  main { max-width: 1280px; margin: 0 auto; padding: 20px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .login { max-width: 380px; margin: 10vh auto; }
+  input, select, textarea, button.btn { font: inherit; border:1px solid #C3C8D0; border-radius: 10px; padding: 9px 12px; background:#fff; }
+  textarea { width:100%; min-height: 90px; resize: vertical; }
+  button.btn { cursor:pointer; background: var(--crimson); border-color: var(--crimson); color:#fff; font-weight:600; }
+  button.btn.ghost { background:#fff; color: var(--navy); border-color:#C3C8D0; }
+  .row { display:flex; gap: 10px; align-items:center; flex-wrap: wrap; }
+  .grid { display:grid; grid-template-columns: 420px 1fr; gap: 16px; align-items:start; }
+  .list { display:flex; flex-direction:column; gap: 8px; max-height: calc(100vh - 170px); overflow:auto; }
+  .item { background:#fff; border:1px solid var(--line); border-radius: 12px; padding: 12px; cursor:pointer; }
+  .item.sel { border-color: var(--crimson); box-shadow: 0 0 0 2px rgba(200,16,46,.15); }
+  .item h3 { margin: 4px 0; font-size: 16px; font-family: Martel, serif; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .chip { display:inline-block; font-size:12px; font-weight:700; border-radius: 99px; padding: 2px 9px; background:#EEF0F4; }
+  .chip.public { background: rgba(46,125,50,.12); color: var(--ok); }
+  .st-received{color:#5A6372} .st-under_review{color:#B26A00} .st-reporter_assigned{color:#1565C0} .st-published{color:#C8102E} .st-resolved{color:#2E7D32} .st-rejected{color:#6B6B6B}
+  .photos { display:flex; gap:8px; flex-wrap:wrap; } .photos img { width: 180px; height: 135px; object-fit: cover; border-radius: 10px; border:1px solid var(--line); }
+  .kv { display:grid; grid-template-columns: 140px 1fr; gap: 4px 12px; font-size: 14px; } .kv div:nth-child(odd) { color: var(--muted); }
+  .private { background:#FFF7E6; border:1px solid #F3D9A4; border-radius: 10px; padding: 10px; }
+  .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0; display:none; } .msg.on { display:block; }
+  .msg.ok { background: rgba(46,125,50,.1); color: var(--ok); } .msg.err { background: rgba(200,16,46,.08); color: var(--crimson); }
+  pre { white-space: pre-wrap; font-family: inherit; margin: 0; }
+  .hist li { margin-bottom: 4px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } header nav { margin-left:0; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>सिधा<b>कुरा</b> · सहभागिता</h1>
+  <nav id="tabs" hidden>
+    <button data-tab="reports" class="on">उजुरी</button>
+    <button data-tab="tips">समाचार टिप</button>
+    <button data-tab="feedback">सुझाव</button>
+  </nav>
+  <span class="sp"></span>
+  <span id="who" class="meta" style="color:#cfd6e0"></span>
+  <button id="logout" class="btn ghost" hidden>साइन आउट</button>
+</header>
+
+<main>
+  <section id="login" class="card login" hidden>
+    <h2 style="font-family:Martel,serif;margin-top:0">स्टाफ लगइन</h2>
+    <p class="meta">केवल सिधाकुरा सम्पादकीय टोलीका लागि। खाता Supabase मा बनाइन्छ र <code>app_metadata.role = "staff"</code> हुनुपर्छ।</p>
+    <form id="loginForm" style="display:flex;flex-direction:column;gap:10px">
+      <input id="email" type="email" placeholder="इमेल" required autocomplete="username">
+      <input id="password" type="password" placeholder="पासवर्ड" required autocomplete="current-password">
+      <button class="btn" type="submit">लगइन</button>
+    </form>
+    <div id="loginMsg" class="msg err"></div>
+  </section>
+
+  <section id="app" hidden>
+    <div id="flash" class="msg"></div>
+    <div id="view-reports">
+      <div class="row" style="margin-bottom:12px">
+        <select id="fStatus"><option value="">सबै स्थिति</option></select>
+        <select id="fCat"><option value="">सबै विषय</option></select>
+        <select id="fPublic"><option value="">सार्वजनिक/निजी सबै</option><option value="true">सार्वजनिक</option><option value="false">निजी</option></select>
+        <input id="fQ" placeholder="शीर्षक, जिल्ला वा SK- कोड खोज्नुहोस्" style="flex:1;min-width:200px">
+        <button class="btn ghost" id="reload">ताजा गर्नुहोस्</button>
+      </div>
+      <div class="grid">
+        <div id="rList" class="list"></div>
+        <div id="rDetail" class="card"><p class="meta">बायाँबाट उजुरी छान्नुहोस्।</p></div>
+      </div>
+    </div>
+    <div id="view-tips" hidden><div id="tList" class="list" style="max-height:none"></div></div>
+    <div id="view-feedback" hidden><div id="fList" class="list" style="max-height:none"></div></div>
+  </section>
+</main>
+
+<script type="module">
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
+import { CONFIG } from './config.js';
+
+const sb = createClient(CONFIG.supabaseUrl, CONFIG.publishableKey);
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NE = '०१२३४५६७८९'; const ne = (s) => String(s).replace(/[0-9]/g, (d) => NE[d]);
+const when = (iso) => new Date(iso).toLocaleString('ne-NP', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kathmandu' });
+
+const STATUS = { received:'प्राप्त भयो', under_review:'अध्ययन हुँदै', reporter_assigned:'संवाददाता खटिए', published:'समाचार प्रकाशित', resolved:'समाधान भयो', rejected:'अगाडि बढाइएन' };
+const CATS = { road:'सडक / यातायात', water:'खानेपानी', electricity:'बिजुली', health:'स्वास्थ्य', education:'शिक्षा', corruption:'भ्रष्टाचार', police:'प्रहरी / प्रशासन', environment:'वातावरण / फोहोर', consumer:'उपभोक्ता / ठगी', other:'अन्य' };
+for (const [k, v] of Object.entries(STATUS)) $('#fStatus').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);
+for (const [k, v] of Object.entries(CATS)) $('#fCat').insertAdjacentHTML('beforeend', `<option value="${k}">${v}</option>`);
+
+function flash(text, ok = true) { const f = $('#flash'); f.textContent = text; f.className = 'msg on ' + (ok ? 'ok' : 'err'); setTimeout(() => f.className = 'msg', 4000); }
+const isStaff = (s) => ['staff','admin'].includes(s?.user?.app_metadata?.role);
+
+async function boot() {
+  const { data: { session } } = await sb.auth.getSession();
+  const staff = isStaff(session);
+  $('#login').hidden = !!staff; $('#app').hidden = !staff; $('#tabs').hidden = !staff; $('#logout').hidden = !session;
+  $('#who').textContent = session ? session.user.email + (staff ? '' : ' (स्टाफ अनुमति छैन)') : '';
+  if (session && !staff) { $('#login').hidden = false; $('#loginMsg').textContent = 'यो खातामा स्टाफ भूमिका छैन। प्रशासकलाई app_metadata.role = "staff" राख्न भन्नुहोस्, त्यसपछि फेरि लगइन गर्नुहोस्।'; $('#loginMsg').className = 'msg err on'; }
+  if (staff) loadReports();
+}
+
+$('#loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { error } = await sb.auth.signInWithPassword({ email: $('#email').value.trim(), password: $('#password').value });
+  if (error) { $('#loginMsg').textContent = 'लगइन असफल: ' + error.message; $('#loginMsg').className = 'msg err on'; return; }
+  boot();
+});
+$('#logout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+document.querySelectorAll('#tabs button').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+  for (const t of ['reports','tips','feedback']) $('#view-' + t).hidden = t !== b.dataset.tab;
+  if (b.dataset.tab === 'tips') loadTips(); if (b.dataset.tab === 'feedback') loadFeedback();
+});
+
+// ---------------------------------------------------------------- reports
+let reports = [], selected = null;
+async function loadReports() {
+  let q = sb.from('reports').select('*').order('created_at', { ascending: false }).limit(300);
+  if ($('#fStatus').value) q = q.eq('status', $('#fStatus').value);
+  if ($('#fCat').value) q = q.eq('category', $('#fCat').value);
+  if ($('#fPublic').value) q = q.eq('is_public', $('#fPublic').value === 'true');
+  const { data, error } = await q;
+  if (error) return flash(error.message, false);
+  const term = $('#fQ').value.trim().toLowerCase();
+  reports = (data || []).filter((r) => !term || [r.title, r.district, r.municipality, r.tracking_code].join(' ').toLowerCase().includes(term));
+  $('#rList').innerHTML = reports.length ? reports.map((r) => `
+    <div class="item ${selected === r.id ? 'sel' : ''}" data-id="${r.id}">
+      <div class="row"><span class="chip">${esc(CATS[r.category])}</span><span class="chip st-${r.status}">${esc(STATUS[r.status])}</span>${r.is_public ? '<span class="chip public">सार्वजनिक</span>' : ''}</div>
+      <h3>${esc(r.title)}</h3>
+      <div class="meta">${esc(r.tracking_code)} · ${esc([r.municipality, r.district].filter(Boolean).join(', '))} · ${when(r.created_at)} · 👍 ${ne(r.upvote_count)} · 📷 ${ne(r.photo_count)}</div>
+    </div>`).join('') : '<p class="meta">कुनै उजुरी छैन।</p>';
+  document.querySelectorAll('#rList .item').forEach((el) => el.onclick = () => showReport(el.dataset.id));
+}
+['#fStatus','#fCat','#fPublic'].forEach((s) => $(s).onchange = loadReports);
+$('#fQ').oninput = () => { clearTimeout(window._t); window._t = setTimeout(loadReports, 300); };
+$('#reload').onclick = loadReports;
+
+async function showReport(id) {
+  selected = id; document.querySelectorAll('#rList .item').forEach((el) => el.classList.toggle('sel', el.dataset.id === id));
+  const r = reports.find((x) => x.id === id); if (!r) return;
+  const [{ data: contact }, { data: photos }, { data: hist }] = await Promise.all([
+    sb.from('report_contacts').select('*').eq('report_id', id).maybeSingle(),
+    sb.from('report_photos').select('path').eq('report_id', id),
+    sb.from('status_history').select('*').eq('report_id', id).order('created_at'),
+  ]);
+  const urls = await Promise.all((photos || []).map(async (p) => (await sb.storage.from('report-photos').createSignedUrl(p.path, 600)).data?.signedUrl));
+  const map = r.lat != null ? `<a target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${r.lat},${r.lng}">नक्सामा हेर्नुहोस् (${r.lat.toFixed(5)}, ${r.lng.toFixed(5)})</a>` : '—';
+  $('#rDetail').innerHTML = `
+    <div class="row"><span class="chip">${esc(CATS[r.category])}</span><span class="chip st-${r.status}">${esc(STATUS[r.status])}</span><span class="meta">${esc(r.tracking_code)}</span></div>
+    <h2 style="font-family:Martel,serif;margin:10px 0">${esc(r.title)}</h2>
+    <pre>${esc(r.description)}</pre>
+    <h4>स्थान</h4>
+    <div class="kv"><div>प्रदेश</div><div>${esc(r.province || '—')}</div><div>जिल्ला</div><div>${esc(r.district || '—')}</div>
+      <div>स्थानीय तह</div><div>${esc(r.municipality || '—')} ${r.ward ? '– वडा ' + esc(r.ward) : ''}</div><div>टोल</div><div>${esc(r.place || '—')}</div><div>GPS</div><div>${map}</div>
+      <div>मिडिया लिंक</div><div>${r.media_link ? `<a target="_blank" rel="noopener noreferrer" href="${esc(r.media_link)}">${esc(r.media_link)}</a>` : '—'}</div>
+      <div>सहमति</div><div>सार्वजनिक: ${r.consent_publish ? 'हो' : 'होइन'} · सम्पर्क: ${r.consent_contact ? 'हो' : 'होइन'}</div></div>
+    <h4>उजुरीकर्ता (गोप्य)</h4>
+    <div class="private">${r.is_anonymous ? 'नाम नखुलाई पठाइएको' : contact ? `${esc(contact.name || '—')} · ${esc(contact.phone || '—')} ${contact.email ? '· ' + esc(contact.email) : ''}` : 'सम्पर्क विवरण छैन'}
+      ${r.user_id ? '<div class="meta">खातामा आबद्ध प्रयोगकर्ता</div>' : '<div class="meta">अतिथि (डिभाइस)</div>'}</div>
+    ${urls.length ? `<h4>फोटो</h4><div class="photos">${urls.filter(Boolean).map((u) => `<a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt=""></a>`).join('')}</div>` : ''}
+    <h4>कारबाही</h4>
+    <div class="row"><label>स्थिति <select id="eStatus">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}" ${k === r.status ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label><input type="checkbox" id="ePublic" ${r.is_public ? 'checked' : ''} ${r.consent_publish ? '' : 'disabled'}> सार्वजनिक बोर्डमा देखाउने ${r.consent_publish ? '' : '(उजुरीकर्ताको सहमति छैन)'}</label></div>
+    <p><textarea id="eReply" placeholder="उजुरीकर्ता/जनताले देख्ने जवाफ (सार्वजनिक भएमा बोर्डमा पनि देखिन्छ)">${esc(r.admin_reply || '')}</textarea></p>
+    <p><input id="eUrl" style="width:100%" placeholder="प्रकाशित समाचारको लिंक (https://www.sidhakura.com/detail/...)" value="${esc(r.public_url || '')}"></p>
+    <div class="row"><button class="btn" id="eSave">सुरक्षित गर्नुहोस्</button>
+      <button class="btn ghost" id="eDelete" title="स्प्याम/अनुचित उजुरी स्थायी रूपमा हटाउनुहोस्">मेटाउनुहोस्</button></div>
+    <h4>इतिहास</h4><ul class="hist">${(hist || []).map((h) => `<li><b class="st-${h.status}">${esc(STATUS[h.status] || h.status)}</b> — ${when(h.created_at)}${h.note ? '<br><span class="meta">' + esc(h.note) + '</span>' : ''}</li>`).join('')}</ul>`;
+  $('#eSave').onclick = async () => {
+    const url = $('#eUrl').value.trim();
+    if (url && !/^https?:\/\//.test(url)) return flash('लिंक https:// बाट सुरु हुनुपर्छ', false);
+    const { error } = await sb.from('reports').update({ status: $('#eStatus').value, is_public: $('#ePublic').checked,
+      admin_reply: $('#eReply').value.trim() || null, public_url: url || null }).eq('id', r.id);
+    if (error) return flash(error.message, false);
+    flash('सुरक्षित भयो'); await loadReports(); showReport(r.id);
+  };
+  $('#eDelete').onclick = async () => {
+    if (!confirm('यो उजुरी र यसका फोटो स्थायी रूपमा मेटाउने?')) return;
+    if (photos?.length) await sb.storage.from('report-photos').remove(photos.map((p) => p.path));
+    const { error } = await sb.from('reports').delete().eq('id', r.id);
+    if (error) return flash(error.message, false);
+    selected = null; $('#rDetail').innerHTML = '<p class="meta">मेटाइयो।</p>'; loadReports();
+  };
+}
+
+// ---------------------------------------------------------------- tips & feedback
+async function loadTips() {
+  const { data, error } = await sb.from('tips').select('*').order('created_at', { ascending: false }).limit(300);
+  if (error) return flash(error.message, false);
+  const rows = await Promise.all((data || []).map(async (t) => {
+    const { data: files } = await sb.storage.from('tip-attachments').list(t.id);
+    const links = await Promise.all((files || []).map(async (f) => (await sb.storage.from('tip-attachments').createSignedUrl(`${t.id}/${f.name}`, 600)).data?.signedUrl));
+    return { t, links: links.filter(Boolean) };
+  }));
+  $('#tList').innerHTML = rows.length ? rows.map(({ t, links }) => `
+    <div class="card"><div class="row"><b style="font-size:17px">${esc(t.subject)}</b><span class="sp"></span>${t.handled ? '<span class="chip public">हेरिसकियो</span>' : '<span class="chip">नयाँ</span>'}</div>
+      <div class="meta">${when(t.created_at)} · ${esc(t.district || 'जिल्ला नखुलेको')} · सन्दर्भ ${esc(t.id.slice(0, 8).toUpperCase())}</div>
+      <pre style="margin:8px 0">${esc(t.body)}</pre>
+      ${t.link ? `<div>लिंक: <a target="_blank" rel="noopener noreferrer" href="${esc(t.link)}">${esc(t.link)}</a></div>` : ''}
+      ${t.contact ? `<div class="private" style="margin-top:6px">सम्पर्क (गोप्य): ${esc(t.contact)}</div>` : ''}
+      ${links.length ? `<div style="margin-top:6px">संलग्न: ${links.map((u, i) => `<a target="_blank" rel="noopener" href="${esc(u)}">फाइल ${ne(i + 1)}</a>`).join(' · ')}</div>` : ''}
+      <p><button class="btn ghost" data-tip="${t.id}" data-h="${t.handled ? '' : '1'}">${t.handled ? 'नयाँमा फर्काउनुहोस्' : 'हेरिसकियो भनी चिन्ह लगाउनुहोस्'}</button></p></div>`).join('') : '<p class="meta">कुनै टिप छैन।</p>';
+  document.querySelectorAll('[data-tip]').forEach((b) => b.onclick = async () => {
+    const { error } = await sb.from('tips').update({ handled: !!b.dataset.h }).eq('id', b.dataset.tip);
+    error ? flash(error.message, false) : loadTips();
+  });
+}
+
+async function loadFeedback() {
+  const { data, error } = await sb.from('feedback').select('*').order('created_at', { ascending: false }).limit(300);
+  if (error) return flash(error.message, false);
+  const KIND = { general:'सामान्य', news:'समाचारबारे', correction:'सच्याउनुपर्ने', app:'एपबारे', advertising:'विज्ञापन', other:'अन्य' };
+  $('#fList').innerHTML = (data || []).length ? data.map((f) => `
+    <div class="card"><div class="row"><span class="chip">${esc(KIND[f.kind] || f.kind)}</span><span class="meta">${when(f.created_at)}</span><span class="sp"></span>${f.handled ? '<span class="chip public">हेरिसकियो</span>' : ''}</div>
+      <pre style="margin:8px 0">${esc(f.message)}</pre>
+      <div class="meta">${esc(f.name || 'नाम नखुलेको')} ${f.contact ? '· ' + esc(f.contact) : ''}</div>
+      <p><button class="btn ghost" data-fb="${f.id}" data-h="${f.handled ? '' : '1'}">${f.handled ? 'नयाँमा फर्काउनुहोस्' : 'हेरिसकियो'}</button></p></div>`).join('') : '<p class="meta">कुनै सुझाव छैन।</p>';
+  document.querySelectorAll('[data-fb]').forEach((b) => b.onclick = async () => {
+    const { error } = await sb.from('feedback').update({ handled: !!b.dataset.h }).eq('id', b.dataset.fb);
+    error ? flash(error.message, false) : loadFeedback();
+  });
+}
+
+sb.auth.onAuthStateChange(() => {});
+boot();
+</script>
+</body>
+</html>
