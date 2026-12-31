@@ -7,6 +7,9 @@ import html
 import json
 import re
 from pathlib import Path
+from urllib.parse import quote
+
+from share_images import write_share_images
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = Path(__file__).resolve().parent
@@ -67,11 +70,52 @@ def render_body(text: str) -> str:
     return "\n".join(blocks)
 
 
-def page_shell(title_ne, title_en, desc_ne, desc_en, canonical, body, extra_head="", scripts="", depth=1, og_type="website") -> str:
+def share_bar(article: dict, canonical: str) -> str:
+    title_ne = article["title_ne"]
+    title_en = article["title_en"]
+    text_ne = f"{title_ne} {canonical}"
+    whatsapp = "https://wa.me/?text=" + quote(text_ne)
+    facebook = "https://www.facebook.com/sharer/sharer.php?u=" + quote(canonical)
+    viber = "viber://forward?text=" + quote(text_ne)
+    twitter = "https://twitter.com/intent/tweet?text=" + quote(title_ne) + "&url=" + quote(canonical)
+    return f"""
+    <section class="share-bar" data-share data-url="{esc(canonical)}" data-title-ne="{esc(title_ne)}" data-title-en="{esc(title_en)}">
+      <h2><span class="ne" lang="ne">सेयर गर्नुहोस्</span><span class="en" lang="en">Share</span></h2>
+      <div class="share-actions">
+        <a class="share-btn" data-share-whatsapp href="{esc(whatsapp)}" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.2A8.7 8.7 0 0 0 4.4 16.3L3.2 20.8l4.6-1.2A8.7 8.7 0 1 0 12 3.2zm0 15.8a7 7 0 0 1-3.6-1l-.3-.2-2.7.7.7-2.6-.2-.3A7 7 0 1 1 12 19zm3.9-5.2c-.2-.1-1.3-.6-1.5-.7-.2-.1-.4-.1-.5.1l-.7.9c-.1.1-.3.2-.5.1a5.7 5.7 0 0 1-2.8-2.5c-.1-.2 0-.4.1-.5l.4-.5c.1-.1.1-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.5c-.2 0-.4.1-.6.3-.2.2-.8.8-.8 1.9s.8 2.2.9 2.3c.1.2 1.6 2.5 3.9 3.4 1.5.6 1.8.5 2.1.5.3-.1 1.3-.5 1.5-1.1.2-.5.2-1 .1-1.1-.1-.1-.2-.2-.4-.3z"/></svg>
+          <span class="ne" lang="ne">व्हाट्सएप</span><span class="en" lang="en">WhatsApp</span>
+        </a>
+        <a class="share-btn" data-share-facebook href="{esc(facebook)}" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.5 8.5V6.8c0-.7.5-1 1.1-1H17V3h-2.2C12.2 3 11 4.6 11 6.7v1.8H9v2.8h2V21h3.2v-9.7h2.3l.4-2.8h-2.7z"/></svg>
+          <span class="ne" lang="ne">फेसबुक</span><span class="en" lang="en">Facebook</span>
+        </a>
+        <a class="share-btn" data-share-viber href="{esc(viber)}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3.2c-4.6 0-8.3 3.2-8.3 7.2 0 2.3 1.2 4.3 3.1 5.6v2.6l2.5-1.4c.9.2 1.8.4 2.7.4 4.6 0 8.3-3.2 8.3-7.2S16.6 3.2 12 3.2zm3.7 9.6c-.2.5-1 .9-1.4 1-.4.1-.8.2-2.5-.5-2.1-.9-3.4-3.1-3.5-3.3-.1-.2-.9-1.2-.9-2.3s.6-1.6.8-1.8c.2-.2.4-.3.6-.3h.4c.1 0 .3 0 .5.4l.7 1.6c.1.2.1.3 0 .5l-.4.5c-.1.1-.2.3-.1.5.1.2 1 1.6 2.2 2.3.2.1.4 0 .5-.1l.7-.8c.1-.2.3-.2.5-.1.2.1 1.3.6 1.5.7.2.1.3.2.4.3.1.1.1.6-.1 1.1z"/></svg>
+          <span class="ne" lang="ne">भाइबर</span><span class="en" lang="en">Viber</span>
+        </a>
+        <a class="share-btn" data-share-x href="{esc(twitter)}" target="_blank" rel="noopener noreferrer">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 4h3.4l4.1 5.6L16.4 4H20l-6.3 7.3L20.2 20h-3.4l-4.5-6.1L7.4 20H4l6.7-7.7L4 4z"/></svg>
+          <span class="ne" lang="ne">एक्स</span><span class="en" lang="en">X</span>
+        </a>
+        <button class="share-btn" type="button" data-share-copy>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 7h9a2 2 0 0 1 2 2v9h-2V9H8V7zm-3 3h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zm0 2v8h9v-8H5z"/></svg>
+          <span class="ne" lang="ne">लिंक कपी</span><span class="en" lang="en">Copy link</span>
+        </button>
+        <button class="share-btn" type="button" data-share-native hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14 4h6v6h-2V7.4l-7.3 7.3-1.4-1.4L16.6 6H14V4zM5 6h6v2H7v9h9v-4h2v6H5V6z"/></svg>
+          <span class="ne" lang="ne">अरू एप</span><span class="en" lang="en">More apps</span>
+        </button>
+      </div>
+    </section>"""
+
+
+def page_shell(title_ne, title_en, desc_ne, desc_en, canonical, body, extra_head="", scripts="", depth=1, og_type="website", og_image="") -> str:
     root = "../" * depth
     blog = "./" if depth == 1 else "../"
     home = root
     blog_current = ' aria-current="page"' if depth == 1 else ""
+    image = og_image or (SITE + "og.jpg")
     return f"""<!DOCTYPE html>
 <html lang="ne" data-title-ne="{esc(title_ne)}" data-title-en="{esc(title_en)}" data-desc-ne="{esc(desc_ne)}" data-desc-en="{esc(desc_en)}">
 <head>
@@ -94,11 +138,14 @@ def page_shell(title_ne, title_en, desc_ne, desc_en, canonical, body, extra_head
   <meta property="og:url" content="{esc(canonical)}">
   <meta property="og:title" content="{esc(title_ne)}">
   <meta property="og:description" content="{esc(desc_ne)}">
-  <meta property="og:image" content="{SITE}og.jpg">
+  <meta property="og:image" content="{esc(image)}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{esc(title_ne)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="{esc(title_ne)}">
   <meta name="twitter:description" content="{esc(desc_ne)}">
-  <meta name="twitter:image" content="{SITE}og.jpg">
+  <meta name="twitter:image" content="{esc(image)}">
   {extra_head}
 </head>
 <body>
@@ -164,7 +211,7 @@ def article_shell(article, related, sources) -> str:
         "author": {"@type": "Organization", "name": "Kaligandaki Jadibuti Sankalan Udyog"},
         "publisher": {"@type": "Organization", "name": "Kaligandaki Jadibuti Sankalan Udyog"},
         "mainEntityOfPage": canonical,
-        "image": f"{SITE}og.jpg",
+        "image": f"{SITE}blog/share/{slug}.jpg",
         "description": article["summary_ne"],
     }
     related_html = "".join(
@@ -189,6 +236,7 @@ def article_shell(article, related, sources) -> str:
     <p class="meta"><span class="ne" lang="ne">{esc(cat_ne)} · {minutes} मिनेट पढाइ</span><span class="en" lang="en">{esc(cat_en)} · {minutes} min read</span></p>
     <h1><span class="ne" lang="ne">{esc(article["title_ne"])}</span><span class="en" lang="en">{esc(article["title_en"])}</span></h1>
     <p class="lead"><span class="ne" lang="ne">{esc(article["summary_ne"])}</span><span class="en" lang="en">{esc(article["summary_en"])}</span></p>
+    {share_bar(article, canonical)}
     <div class="ne" lang="ne">{render_body(article["body_ne"])}</div>
     <div class="en" lang="en">{render_body(article["body_en"])}</div>
     <section class="faq-block">
@@ -211,7 +259,9 @@ def article_shell(article, related, sources) -> str:
       <h2><span class="ne" lang="ne">सम्बन्धित लेख</span><span class="en" lang="en">Related articles</span></h2>
       <ul>{related_html}</ul>
     </section>
+    {share_bar(article, canonical)}
   </main>
+  <p class="share-toast" id="share-toast" role="status" aria-live="polite" hidden></p>
 """
     extra = (
         f'<script type="application/ld+json">{json.dumps(article_ld, ensure_ascii=False)}</script>'
@@ -227,6 +277,8 @@ def article_shell(article, related, sources) -> str:
         extra_head=extra,
         depth=2,
         og_type="article",
+        og_image=f"{SITE}blog/share/{slug}.jpg",
+        scripts='<script src="../share.js"></script>',
     )
 
 
@@ -290,6 +342,7 @@ def index_page(articles: list[dict]) -> str:
         body,
         scripts='<script src="blog.js"></script>',
         depth=1,
+        og_image=SITE + "blog/share/index.jpg",
     )
 
 
@@ -327,6 +380,7 @@ def main() -> None:
             if count < 500 or count > 1000:
                 raise SystemExit(f"{article['slug']} {lang} has {count} words")
     OUT.mkdir(exist_ok=True)
+    write_share_images(OUT, articles, CATEGORIES)
     (OUT / "index.html").write_text(index_page(articles), encoding="utf-8")
     by_cat = {}
     for article in articles:
