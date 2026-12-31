@@ -43,10 +43,15 @@
     if (canonical) canonical.setAttribute("href", page);
     var ogUrl = document.querySelector('meta[property="og:url"]');
     if (ogUrl) ogUrl.setAttribute("content", page);
+    var image = base + "og.jpg";
+    if (isBlog) {
+      var imageMatch = location.pathname.match(/\/blog\/([^/]+)\/?$/i);
+      image = imageMatch ? base + "blog/share/" + imageMatch[1] + ".jpg" : base + "blog/share/index.jpg";
+    }
     var ogImage = document.querySelector('meta[property="og:image"]');
-    if (ogImage) ogImage.setAttribute("content", base + "og.jpg");
+    if (ogImage) ogImage.setAttribute("content", image);
     var twitterImage = document.querySelector('meta[name="twitter:image"]');
-    if (twitterImage) twitterImage.setAttribute("content", base + "og.jpg");
+    if (twitterImage) twitterImage.setAttribute("content", image);
   }
 
   function currentLang() {
