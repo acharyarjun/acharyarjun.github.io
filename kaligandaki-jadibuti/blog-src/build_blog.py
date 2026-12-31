@@ -267,17 +267,17 @@ def index_page(articles: list[dict]) -> str:
       </div>
       <div class="category-row" aria-label="Categories">{''.join(buttons)}</div>
       <p class="meta" id="blog-count"></p>
+      <p id="blog-empty" hidden><span class="ne" lang="ne">कुनै लेख भेटिएन।</span><span class="en" lang="en">No articles matched.</span></p>
     </section>
     <ul class="article-list">
       {''.join(cards)}
     </ul>
-    <p id="blog-empty" hidden><span class="ne" lang="ne">कुनै लेख भेटिएन।</span><span class="en" lang="en">No articles matched.</span></p>
   </main>
 """
     return page_shell(
         "कमलपित्त जानकारी | कालिगण्डकी जडिबुटी",
         "Jaundice knowledge | Kaligandaki Jadibuti",
-        "नेपालका परिवारका लागि कमलपित्तबारे सरल लेख। Jaundice articles for families in Nepal.",
+        "नेपालका परिवारका लागि कमलपित्तबारे सरल लेख। यो जानकारी हो, निदान होइन।",
         "Plain jaundice articles for families in Nepal.",
         SITE + "blog/",
         body,

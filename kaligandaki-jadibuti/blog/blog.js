@@ -20,6 +20,8 @@
       var matchCat = cat === "all" || card.getAttribute("data-cat") === cat;
       var matchText = !q || hay.indexOf(q) !== -1;
       var show = matchCat && matchText;
+      var item = card.closest("li") || card;
+      item.hidden = !show;
       card.hidden = !show;
       if (show) shown += 1;
     });
