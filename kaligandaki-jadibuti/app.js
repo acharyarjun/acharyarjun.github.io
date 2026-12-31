@@ -1,25 +1,26 @@
 (function () {
   var LANG_KEY = "kaligandaki-lang";
   var toggle = document.getElementById("lang-toggle");
-  var contactActions = document.getElementById("contact-actions");
-  var contactPending = document.getElementById("contact-pending");
-  var phoneDisplay = document.getElementById("phone-display");
-  var phoneLinkNe = document.getElementById("phone-link-ne");
-  var phoneLinkEn = document.getElementById("phone-link-en");
-  var callBtn = document.getElementById("call-btn");
-  var whatsappBtn = document.getElementById("whatsapp-btn");
   var gallery = document.getElementById("gallery");
   var galleryGrid = document.getElementById("gallery-grid");
   var navGallery = document.getElementById("nav-gallery");
+  var printBtn = document.getElementById("print-btn");
+  var isGuide = /guide\.html$/i.test(location.pathname);
 
   var titles = {
-    ne: "कालिगण्डकी जडिबुटी संकलन उद्योग | ढोडेनी, बागलुङ",
-    en: "Kaligandaki Jadibuti Sankalan Udyog | Dhodeni, Baglung"
+    home: {
+      ne: "कालिगण्डकी जडिबुटी | कमलपित्त र जडिबुटी बागलुङ",
+      en: "Kaligandaki Jadibuti | jaundice herbal Baglung"
+    },
+    guide: {
+      ne: "औषधि सेवन विधि | कालिगण्डकी जडिबुटी",
+      en: "Medicine guide | Kaligandaki Jadibuti"
+    }
   };
 
   var descriptions = {
-    ne: "ढोडेनी, बागलुङ नगरपालिका-४ मा कालिगण्डकी जडिबुटी संकलन उद्योग। टिकाराम आचार्यको पारिवारिक जडिबुटी व्यवसाय, सन् २००५ देखि। औषधीय जडिबुटी संकलन र परम्परागत जडिबुटी ज्ञान।",
-    en: "Kaligandaki Jadibuti Sankalan Udyog in Dhodeni, Baglung Municipality-4, Baglung. A family herbal business of Tikaram Acharya since 2005. Medicinal herb collection and traditional herbal knowledge."
+    ne: "ढोडेनी, बागलुङको कालिगण्डकी जडिबुटी। टिकाराम आचार्यको पारिवारिक जडिबुटी व्यवसाय, सन् २००५ देखि। कमलपित्तका लागि परम्परागत जडिबुटी औषधि र सेवन विधि।",
+    en: "Kaligandaki Jadibuti in Dhodeni, Baglung. A family herbal business of Tikaram Acharya since 2005. Traditional herbal remedy for jaundice, with the family's medicine guide."
   };
 
   function siteUrl() {
@@ -32,12 +33,15 @@
   function applySiteUrl() {
     var base = siteUrl();
     if (!base) return;
+    var page = isGuide ? base + "guide.html" : base;
     var canonical = document.querySelector('link[rel="canonical"]');
-    if (canonical) canonical.setAttribute("href", base);
+    if (canonical) canonical.setAttribute("href", page);
     var ogUrl = document.querySelector('meta[property="og:url"]');
-    if (ogUrl) ogUrl.setAttribute("content", base);
+    if (ogUrl) ogUrl.setAttribute("content", page);
     var ogImage = document.querySelector('meta[property="og:image"]');
     if (ogImage) ogImage.setAttribute("content", base + "og.jpg");
+    var twitterImage = document.querySelector('meta[name="twitter:image"]');
+    if (twitterImage) twitterImage.setAttribute("content", base + "og.jpg");
   }
 
   function currentLang() {
@@ -47,9 +51,11 @@
   function setLang(lang) {
     var next = lang === "en" ? "en" : "ne";
     document.documentElement.lang = next;
-    document.title = titles[next];
-    var meta = document.querySelector('meta[name="description"]:not([lang])');
-    if (meta) meta.setAttribute("content", descriptions[next]);
+    document.title = titles[isGuide ? "guide" : "home"][next];
+    if (!isGuide) {
+      var meta = document.querySelector('meta[name="description"]');
+      if (meta) meta.setAttribute("content", descriptions[next]);
+    }
     try {
       localStorage.setItem(LANG_KEY, next);
     } catch (err) {}
@@ -71,52 +77,76 @@
     return String(value || "").replace(/\D/g, "");
   }
 
-  function toNepaliDigits(value) {
-    return String(value).replace(/\d/g, function (digit) {
-      return "०१२३४५६७८९".charAt(Number(digit));
-    });
-  }
-
-  function updateJsonLdTelephone(phone) {
-    var script = document.querySelector('script[type="application/ld+json"]');
-    if (!script) return;
-    try {
-      var data = JSON.parse(script.textContent);
-      if (phone) {
-        data.telephone = "+" + internationalDigits(phone);
-      } else {
-        delete data.telephone;
-      }
-      script.textContent = JSON.stringify(data, null, 2);
-    } catch (err) {}
+  function whatsappHref(international) {
+    var message = typeof WHATSAPP_MESSAGE === "string" ? WHATSAPP_MESSAGE : "";
+    var href = "https://wa.me/" + international;
+    if (message) href += "?text=" + encodeURIComponent(message);
+    return href;
   }
 
   function setupPhone() {
     var phone = typeof PHONE === "string" ? PHONE.trim() : "";
+    var callLinks = document.querySelectorAll(".call-link, .phone-link");
+    var whatsappLinks = document.querySelectorAll(".whatsapp-link");
+    var floatBtn = document.querySelector(".float-whatsapp");
+    var heroActions = document.getElementById("hero-actions");
+    var contactActions = document.getElementById("contact-actions");
+    var heroPhone = document.getElementById("hero-phone");
+    var phoneDisplay = document.getElementById("phone-display");
+
     if (!phone) {
-      contactActions.hidden = true;
-      phoneDisplay.hidden = true;
-      contactPending.hidden = false;
-      updateJsonLdTelephone("");
+      callLinks.forEach(function (link) { link.hidden = true; });
+      whatsappLinks.forEach(function (link) { link.hidden = true; });
+      if (floatBtn) floatBtn.hidden = true;
+      if (heroActions) heroActions.hidden = true;
+      if (contactActions) contactActions.hidden = true;
+      if (heroPhone) heroPhone.hidden = true;
+      if (phoneDisplay) phoneDisplay.hidden = true;
       return;
     }
 
-    var local = localNepalMobile(phone);
+    if (floatBtn) {
+      var syncFloat = function () {
+        floatBtn.hidden = window.scrollY < 480;
+      };
+      syncFloat();
+      window.addEventListener("scroll", syncFloat, { passive: true });
+    }
+
     var international = internationalDigits(phone);
     var telHref = "tel:+" + international;
-    callBtn.href = telHref;
-    whatsappBtn.href = "https://wa.me/" + international;
-    phoneLinkNe.href = telHref;
-    phoneLinkEn.href = telHref;
-    phoneLinkNe.textContent = toNepaliDigits(local);
-    phoneLinkEn.textContent = local;
-    phoneDisplay.hidden = false;
-    contactActions.hidden = false;
-    contactPending.hidden = true;
-    updateJsonLdTelephone(phone);
+    var waHref = whatsappHref(international);
+    callLinks.forEach(function (link) { link.href = telHref; });
+    whatsappLinks.forEach(function (link) { link.href = waHref; });
+  }
+
+  function setupGreens() {
+    var ne = typeof GREENS_NE === "string" ? GREENS_NE : "";
+    var en = typeof GREENS_EN === "string" ? GREENS_EN : "";
+    document.querySelectorAll(".greens-ne").forEach(function (node) {
+      if (ne) node.textContent = ne;
+    });
+    document.querySelectorAll(".greens-en").forEach(function (node) {
+      if (en) node.textContent = en;
+    });
+  }
+
+  function mapHref() {
+    if (typeof MAP_LAT !== "number" || typeof MAP_LON !== "number") return "";
+    return "https://www.google.com/maps/dir/?api=1&destination=" + MAP_LAT + "," + MAP_LON;
+  }
+
+  function setupMap() {
+    var href = mapHref();
+    if (!href) return;
+    var link = document.getElementById("directions-link");
+    var footer = document.getElementById("footer-map-link");
+    if (link) link.href = href;
+    if (footer) footer.href = href;
   }
 
   function setupGallery() {
+    if (!gallery || !galleryGrid || !navGallery) return;
     var items = Array.isArray(GALLERY) ? GALLERY.filter(Boolean) : [];
     if (!items.length) {
       gallery.hidden = true;
@@ -146,12 +176,22 @@
   } catch (err) {}
   setLang(saved);
 
-  toggle.addEventListener("click", function () {
-    setLang(currentLang() === "ne" ? "en" : "ne");
-    setupGallery();
-  });
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      setLang(currentLang() === "ne" ? "en" : "ne");
+      setupGallery();
+    });
+  }
+
+  if (printBtn) {
+    printBtn.addEventListener("click", function () {
+      window.print();
+    });
+  }
 
   applySiteUrl();
+  setupGreens();
   setupPhone();
+  setupMap();
   setupGallery();
 })();
