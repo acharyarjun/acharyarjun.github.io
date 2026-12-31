@@ -6,6 +6,7 @@
   var navGallery = document.getElementById("nav-gallery");
   var printBtn = document.getElementById("print-btn");
   var isGuide = /guide\.html$/i.test(location.pathname);
+  var isBlog = /\/blog(?:\/|$)/i.test(location.pathname);
 
   var titles = {
     home: {
@@ -34,6 +35,10 @@
     var base = siteUrl();
     if (!base) return;
     var page = isGuide ? base + "guide.html" : base;
+    if (isBlog) {
+      var blogMatch = location.pathname.match(/\/blog\/([^/]+)\/?$/i);
+      page = blogMatch ? base + "blog/" + blogMatch[1] + "/" : base + "blog/";
+    }
     var canonical = document.querySelector('link[rel="canonical"]');
     if (canonical) canonical.setAttribute("href", page);
     var ogUrl = document.querySelector('meta[property="og:url"]');
@@ -51,10 +56,12 @@
   function setLang(lang) {
     var next = lang === "en" ? "en" : "ne";
     document.documentElement.lang = next;
-    document.title = titles[isGuide ? "guide" : "home"][next];
+    var customTitle = document.documentElement.getAttribute(next === "en" ? "data-title-en" : "data-title-ne");
+    document.title = customTitle || titles[isGuide ? "guide" : "home"][next];
     if (!isGuide) {
       var meta = document.querySelector('meta[name="description"]');
-      if (meta) meta.setAttribute("content", descriptions[next]);
+      var customDesc = document.documentElement.getAttribute(next === "en" ? "data-desc-en" : "data-desc-ne");
+      if (meta) meta.setAttribute("content", customDesc || descriptions[next]);
     }
     try {
       localStorage.setItem(LANG_KEY, next);
