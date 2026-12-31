@@ -71,6 +71,7 @@ def page_shell(title_ne, title_en, desc_ne, desc_en, canonical, body, extra_head
     root = "../" * depth
     blog = "./" if depth == 1 else "../"
     home = root
+    blog_current = ' aria-current="page"' if depth == 1 else ""
     return f"""<!DOCTYPE html>
 <html lang="ne" data-title-ne="{esc(title_ne)}" data-title-en="{esc(title_en)}" data-desc-ne="{esc(desc_ne)}" data-desc-en="{esc(desc_en)}">
 <head>
@@ -107,10 +108,16 @@ def page_shell(title_ne, title_en, desc_ne, desc_en, canonical, body, extra_head
       <a class="brand" href="{home}">
         <img class="brand-logo" src="{root}logo.svg" width="248" height="46" alt="KALIGANDAKI JADIBUTI">
       </a>
-      <button class="lang-toggle" type="button" id="lang-toggle">
-        <span class="ne" lang="en">English</span>
-        <span class="en" lang="ne">नेपाली</span>
-      </button>
+      <div class="header-actions">
+        <a class="blog-tab is-active" href="{blog}"{blog_current}>
+          <span class="ne" lang="ne">ब्लग</span>
+          <span class="en" lang="en">Blog</span>
+        </a>
+        <button class="lang-toggle" type="button" id="lang-toggle">
+          <span class="ne" lang="en">English</span>
+          <span class="en" lang="ne">नेपाली</span>
+        </button>
+      </div>
     </div>
   </header>
   {body}
