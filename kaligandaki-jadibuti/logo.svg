@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 96" role="img" aria-label="KALIGANDAKI JADIBUTI">
+  <circle cx="48" cy="48" r="44" fill="#2f6b3a"/>
+  <path d="M48 74c0-22 14-36 30-40-2 20-14 34-30 40z" fill="#8fc46a"/>
+  <path d="M48 74c0-18-12-30-28-34 2 18 12 30 28 34z" fill="#f4f1e6"/>
+  <path d="M48 74V42" stroke="#f4f1e6" stroke-width="3" stroke-linecap="round"/>
+  <text x="108" y="40" fill="#2f6b3a" font-family="Source Sans 3, Noto Sans, Arial, sans-serif" font-size="26" font-weight="700" letter-spacing="0.4">KALIGANDAKI</text>
+  <text x="108" y="72" fill="#2f6b3a" font-family="Source Sans 3, Noto Sans, Arial, sans-serif" font-size="26" font-weight="700" letter-spacing="0.4">JADIBUTI</text>
+</svg>
